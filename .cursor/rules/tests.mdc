@@ -1,0 +1,51 @@
+---
+description: Testing strategy for the Go HDFS implementation. Applies to test files and when writing new production code.
+alwaysApply: false
+globs: "**/*_test.go"
+---
+
+
+
+# Testing Strategy
+
+This system must be robust. **Write tests as a first-class part of development.**
+
+## Unit Tests
+
+- Use the standard `testing` package.
+- Write table-driven tests for:
+    - Block placement
+    - Metadata operations
+    - RPC handling
+- For each package:
+    - Test normal behavior.
+    - Test error paths and edge cases.
+    - Use mocks/fakes for dependencies (e.g., `FakeBlockStore`, `FakeMetadataStore`).
+
+## Integration Tests
+
+- Provide integration tests that:
+    - Start a small in-process cluster: **1 NameNode, N DataNodes**.
+    - Perform end-to-end file create/write/read/delete operations.
+    - Use temporary directories for storage; clean up after tests.
+
+## Fault Injection
+
+- Include tests that:
+    - Simulate DataNode failures (e.g., stop or network partition).
+    - Simulate slow or unresponsive nodes.
+    - Test re-replication and recovery logic.
+    - Use helpers to inject failures in a controlled way.
+
+## Performance & Benchmarks
+
+- Write benchmarks for:
+    - Block read/write throughput.
+    - Metadata operations under load.
+- Use `testing.B` and `b.Run` for sub-benchmarks.
+
+## Continuous Integration
+
+- Ensure all tests can run in CI:
+    - Use short tests for unit tests.
+    - Mark long-running integration tests with `-short` or build tags.

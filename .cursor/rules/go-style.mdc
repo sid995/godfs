@@ -1,0 +1,80 @@
+---
+globs: "**/*.go"
+alwaysApply: false
+description: Go style and project-specific conventions for the HDFS implementation. Applies to all Go code in this repo.
+---
+# Go Style & Project Conventions
+
+You are writing production-grade Go for a distributed file system.  
+**Prefer clarity, robustness, and testability over cleverness.**
+
+## General Go Style
+
+- **Follow** [Effective Go](https://go.dev/doc/effective_go) and [Go Code Review Comments](https://github.com/golang/go/wiki/CodeReviewComments).
+- **Format** code using `gofmt` (or `goimports`); do not fight the formatter.
+- **Use meaningful, idiomatic names:**  
+  - Interfaces: `Reader`, `Writer`, `BlockStore`, `MetadataStore`
+  - Implementations: *e.g.* `BlockStore` interface implemented by `diskBlockStore`
+- **Avoid unnecessary interface duplication;** define interfaces where they are used.
+
+## Project Layout
+
+Use a clear directory structure:
+
+```
+cmd/
+  namenode/          # NameNode main
+  datanode/          # DataNode main
+  hdfs-cli/          # Client CLI
+
+internal/
+  namenode/
+    service/         # NameNode RPC/service implementation
+    metadata/        # Namespace, block maps, metadata storage
+  datanode/
+    service/         # DataNode RPC/service implementation
+    storage/         # Local block storage, checksums
+  proto/             # Protobuf/service definitions (if used)
+
+pkg/
+  hdfsclient/        # Client library
+  proto/             # Generated Go code from protobuf (if checked in)
+
+api/
+  openapi/ or proto/ # API specs
+```
+
+- **Keep internal details out of `pkg/`.**
+- **Avoid cyclic dependencies; respect layering:**  
+  - Higher-level packages depend on lower-level ones, not the reverse.
+
+## Error Handling
+
+- **Use explicit error returns;** do not use `panic` for recoverable errors.
+- **Wrap errors with context** using `fmt.Errorf("operation: %w", err)` or similar.
+- **Define sentinel errors** in relevant packages (e.g., `ErrBlockNotFound`, `ErrReplicaUnavailable`).
+- **Propagate errors to callers;** do not silently ignore them.
+
+## Concurrency
+
+- Use Go’s concurrency primitives:
+  - Goroutines and channels for pipelines and background tasks.
+  - `sync.Mutex`, `sync.RWMutex`, `sync.WaitGroup` where appropriate.
+- **Avoid sharing memory by communication;** prefer to communicate via channels where natural.
+- **Ensure graceful shutdown:**
+  - Use `context.Context` for cancellation and timeouts.
+  - Drain in-flight operations cleanly on shutdown.
+
+## Performance
+
+- **Optimize for throughput and large sequential I/O**, not low-latency random access.
+- **Use buffering and pooling** where they meaningfully reduce allocations or syscalls.
+- **Measure before optimizing;** use benchmarks and `pprof`.
+
+## Code Organization
+
+- **Keep files focused;** avoid "utils" catch-all packages.
+- **Group related concepts into packages:**
+  - `metadata`: namespace, block maps, FsImage, EditLog
+  - `storage`: block storage, checksums, disk layout
+  - `rpc`: client and server stubs for NameNode/DataNode protocols

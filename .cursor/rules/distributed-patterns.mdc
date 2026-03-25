@@ -1,0 +1,65 @@
+---
+description: Distributed systems patterns to apply in this HDFS implementation. Applies when working on packages under internal/namenode, internal/datanode, or network/RPC code.
+globs: "internal/**/*.go"
+alwaysApply: false
+---
+
+
+# Distributed Systems Patterns for HDFS
+
+This project implements a distributed file system. Use established patterns from the “Patterns of Distributed Systems” catalog where appropriate.
+
+## Leader and Followers (NameNode Cluster)
+
+- For a highly available NameNode cluster, use the **Leader and Followers** pattern:
+    - A single leader NameNode handles all writes and metadata updates.
+    - Follower NameNodes replicate the leader’s log for failover.
+- Prefer a replicated log (e.g., Raft) for leader election and log replication.
+
+## Heartbeat
+
+- Use the **Heartbeat** pattern:
+    - DataNodes send periodic heartbeats to the NameNode.
+    - The NameNode uses missing heartbeats to detect dead or stale nodes.
+    - Configure a conservative timeout to avoid replication storms.
+
+## Lease
+
+- Use **Lease** time-bound leases for:
+    - Single-writer enforcement on files.
+    - Temporary ownership of blocks or leadership roles.
+- Ensure leases expire reliably and are renewed correctly.
+
+## Idempotent Receiver
+
+- Design RPC handlers and block operations as **Idempotent Receiver**:
+    - Use unique IDs for operations and blocks.
+    - Retrying the same operation should be safe and produce the same outcome.
+
+## Replicated Log & Segmented Log
+
+- Use a **Replicated Log** for NameNode metadata changes:
+    - All updates go through a write-ahead log replicated across nodes.
+- Consider **Segmented Log** to manage log files and compaction.
+
+## High-Water Mark & Low-Water Mark
+
+- Maintain a **High-Water Mark** for the last successfully replicated log entry.
+- Use a **Low-Water Mark** to determine which log segments can be safely discarded.
+
+## Request Pipeline / Request Batch
+
+- For client writes, use a **Request Pipeline**:
+    - Pipeline block writes across DataNodes to improve throughput.
+- Batch small requests where appropriate to reduce RPC overhead.
+
+## Single-Socket Channel
+
+- Use a **Single-Socket Channel** per client–DataNode stream to preserve ordering and simplify backpressure.
+
+## When Adding New Features
+
+- Explicitly reference which pattern you are using in comments or design notes.
+- When possible, structure new features as:
+    - A pattern from the catalog, or
+    - A small extension of an existing pattern.

@@ -1,0 +1,57 @@
+---
+alwaysApply: true
+description: Operational and safety practices for the HDFS implementation. Applies to all code, especially in cmd/ and internal/.
+---
+
+
+# Operational & Safety Practices
+
+This system runs in production. **Treat operability as a requirement.**
+
+## Logging
+
+- Use **structured logging** (e.g., `slog` or a JSON logger).
+- Include contextual fields where available:
+    - Node ID (NameNode/DataNode)
+    - Request ID or operation ID
+    - Block ID and file path (where relevant)
+- Log important events:
+    - Lifecycle events (startup, shutdown)
+    - Errors and warnings
+    - Significant state changes (e.g., blocks replicated, nodes marked dead)
+
+## Metrics
+
+- Expose metrics for:
+    - Number of blocks
+    - Total storage capacity
+    - Used storage
+    - Replication status (under-replicated blocks)
+    - Heartbeat latency and counts
+    - RPC latencies and error rates
+- Use **Prometheus**- or **OpenTelemetry**-compatible exposition.
+
+## Configuration
+
+- Use configuration files and/or environment variables.
+- Provide **sensible defaults** for:
+    - Block size
+    - Replication factor
+    - Heartbeat intervals
+    - Timeouts
+- Validate configuration on startup; **fail fast** on invalid values.
+
+## Failpoints & Chaos (Optional)
+
+- If possible, integrate failpoints to inject errors in tests and stress scenarios.
+- Consider chaos testing for:
+    - Network partitions
+    - Disk errors
+    - Process crashes
+
+## Security
+
+- **Do not store secrets in the codebase.**
+- If implementing authentication/encryption:
+    - Use standard libraries and protocols.
+    - **Never roll your own crypto.**

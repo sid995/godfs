@@ -1,0 +1,91 @@
+---
+name: HDFS architecture & constraints
+alwaysApply: true
+description: Core HDFS architectural constraints and domain knowledge for the Go HDFS implementation. Always apply this so the Agent understands the problem space and key design constraints.
+---
+
+# HDFS Architecture & Domain Constraints
+
+You are implementing an HDFS-like distributed file system in Go. 
+Follow the official HDFS architecture for concepts and constraints.
+
+## Core Design Goals (from HDFS)
+
+- **Hardware failures are expected:** System must detect faults continuously and recover automatically.
+- **Optimized for throughput:** Streaming access and high throughput on large files. Not designed for low-latency random access.
+- **Large-scale workloads:** Intended for large files (GB–TB), high throughput, and hundreds of nodes.
+- **Simple coherency model:** Write-once-read-many. Files, once written and closed, are only modified through appends/truncates. This simplifies consistency.
+- **Move computation to data:** The system should make it easy to move computation close to where the data resides.
+
+## Master/Worker Architecture
+
+- **Architecture:** Use a master/worker model (NameNode/DataNode).
+    - **NameNode:**
+        - Manages file system namespace and all metadata.
+        - Maintains mappings from files to blocks and blocks to DataNodes.
+        - Stores only metadata, never the file data/content.
+    - **DataNode:**
+        - Stores actual file data blocks on local disk.
+        - Handles client I/O (read/write) for blocks.
+        - Creates, deletes, and replicates blocks as instructed by the NameNode.
+- **Clear separation:**
+    - *Control path:* Client ↔ NameNode for all metadata operations.
+    - *Data path:* Client ↔ DataNode for all file/block data I/O. Never send data through the NameNode.
+
+## Blocks and Replication
+
+- **Block storage:** Files are split into large, configurable-size blocks (e.g., 128MB).
+- **Replication:** Each block is replicated on multiple DataNodes for durability. Replication factor is per-file and configurable.
+- **NameNode responsibilities:**
+    - Selects which DataNodes hold replicas of each block.
+    - Uses a rack-aware policy to maximize reliability and bandwidth.
+    - Tracks metadata for each block: ID, size, checksum, and locations (DataNodes).
+- **DataNode responsibilities:**
+    - Stores each block as a file on its local disk, including metadata (like checksums).
+    - Sends regular "heartbeats" and detailed block reports to the NameNode:
+        - Heartbeats signal liveness.
+        - Block reports list every block this DataNode stores.
+
+## Write Path
+
+- **Write pipeline:** Replicate HDFS’s write pipelining:
+    1. Client requests a list of DataNodes from NameNode for a new block’s replicas.
+    2. Client streams data to the *first* DataNode.
+    3. Each DataNode writes its replica, then streams data to the *next* DataNode in the list.
+    4. Success is confirmed via chained acknowledgements up the pipeline.
+- **Single-writer and semantics:**
+    - Only one writer may write to a file at a time.
+    - No random writes. Modifications post-write must be via appends or truncates only.
+
+## Read Path
+
+- Clients query NameNode for a list of blocks and their replica locations.
+- Client selects the "closest" DataNode (e.g., prefer same rack if possible) and reads directly from it.
+
+## Metadata Persistence
+
+- **NameNode:**
+    - All metadata changes must go to a write-ahead log (EditLog).
+    - Regularly checkpoint the namespace and block map in a durable snapshot (FsImage).
+    - On restart, rebuild from the FsImage and replay the EditLog.
+- **DataNodes:**
+    - Persist block metadata (IDs, checksums) on disk alongside the actual block files.
+
+## Safety & Consistency
+
+- **Replication tracking:** Monitor the replication count for each block and only mark a block "safe" when the minimum replica count is confirmed.
+- **Startup safe mode:** On NameNode boot, enter a state where no re-replication occurs until enough blocks are verified "safe."
+- **Re-replication:** Re-create lost replicas when a block’s replica count falls below its required minimum (e.g., due to DataNode failures or corruption).
+
+## Implementation Priorities
+
+When building or refactoring:
+
+1. **Prioritize correctness and fault tolerance** above all other concerns.
+2. **Divide responsibility clearly** between NameNode and DataNode.
+3. **Expose simple, testable interfaces** for:
+    - Block storage (DataNode)
+    - Metadata management (NameNode)
+    - Network protocols and RPC
+4. **Strictly enforce write-once-read-many;** do not add mutable file features unless explicitly required.
+5. **Important to note:** After every development of a phase create/update a docs/CHANGELOG.md file for the work that was done.
