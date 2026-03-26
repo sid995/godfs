@@ -19,14 +19,27 @@ func main() {
 		"root directory for block files (overrides GODFS_BLOCK_DATA_DIR)",
 	)
 
+	namenodeAddr := flag.String(
+		"namenode",
+		"",
+		"NameNode gRPC address for fs commands (overrides GODFS_NAMENODE)",
+	)
+
 	// Customize the usage/help message, including available commands.
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
 		_, _ = fmt.Fprintf(out, "Usage: %s [options] <command> [args]\n\n", filepath.Base(os.Args[0]))
 		_, _ = fmt.Fprintf(out, "Commands:\n")
 		_, _ = fmt.Fprintf(out, "  version              print version\n")
-		_, _ = fmt.Fprintf(out, "  block put <src>      store file bytes; prints content-addressed block id (hex sha256)\n")
-		_, _ = fmt.Fprintf(out, "  block get <id> <dst> write block bytes to dst\n")
+		_, _ = fmt.Fprintf(out, "  block put <src>      local disk: store bytes; prints content-addressed block id\n")
+		_, _ = fmt.Fprintf(out, "  block get <id> <dst> local disk: write block bytes to dst\n")
+		_, _ = fmt.Fprintf(out, "  fs mkdir <path>      cluster: create directory (requires -namenode)\n")
+		_, _ = fmt.Fprintf(out, "  fs create <path> [rep]  cluster: create empty file for writing\n")
+		_, _ = fmt.Fprintf(out, "  fs put <src> <dst>   cluster: upload local file as one block and complete\n")
+		_, _ = fmt.Fprintf(out, "  fs cat <path>        cluster: print file to stdout\n")
+		_, _ = fmt.Fprintf(out, "  fs rm <path>         cluster: delete file\n")
+		_, _ = fmt.Fprintf(out, "  fs ls <path>         cluster: list directory\n")
+		_, _ = fmt.Fprintf(out, "  fs stat <path>       cluster: show metadata\n")
 		_, _ = fmt.Fprintf(out, "\nGlobal options must appear before the subcommand.\n\n")
 		flag.PrintDefaults()
 	}
@@ -56,6 +69,12 @@ func main() {
 			fmt.Fprintf(os.Stderr, "hdfs-cli: %v\n", err)
 			os.Exit(1)
 		}
+	case "fs":
+		nn := resolveNamenode(*namenodeAddr)
+		if err := runFS(args[1:], nn); err != nil {
+			fmt.Fprintf(os.Stderr, "hdfs-cli: %v\n", err)
+			os.Exit(1)
+		}
 	default:
 		flag.Usage()
 		os.Exit(2)
@@ -76,4 +95,12 @@ func resolveBlockRoot(flagVal string) string {
 
 	// Default location if neither flag nor env is set.
 	return filepath.Join(".", "godfs-data", "blocks")
+}
+
+func resolveNamenode(flagVal string) string {
+	if flagVal != "" {
+		return flagVal
+	}
+	// If the global flag isn't provided, fall back to environment variable.
+	return os.Getenv("GODFS_NAMENODE")
 }

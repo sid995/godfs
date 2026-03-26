@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package godfs.v1;
+
+option go_package = "github.com/sid995/godfs/internal/gen/godfs/v1;godfsv1";
+
+// DataNode serves block bytes (data plane).
+service DataNode {
+  rpc ReadBlock(ReadBlockRequest) returns (stream ReadBlockChunk);
+  rpc WriteBlock(stream WriteBlockChunk) returns (WriteBlockResponse);
+  rpc DeleteBlock(DeleteBlockRequest) returns (DeleteBlockResponse);
+}
+
+message ReadBlockRequest {
+  string block_id = 1;
+  int64 offset = 2;
+  int64 length = 3;
+}
+
+message ReadBlockChunk {
+  bytes data = 1;
+}
+
+message WriteBlockChunk {
+  // First message must set block_id; subsequent messages carry data only.
+  string block_id = 1;
+  bytes data = 2;
+}
+
+message WriteBlockResponse {
+  int64 bytes_written = 1;
+}
+
+message DeleteBlockRequest {
+  string block_id = 1;
+}
+
+message DeleteBlockResponse {}

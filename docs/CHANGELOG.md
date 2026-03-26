@@ -1,6 +1,20 @@
 # Changelog
 
-**Current release:** `0.2.0` — see [`internal/version`](../internal/version/version.go) (`Version` is imported by all `cmd/*` binaries).
+**Current release:** `0.3.0` — see [`internal/version`](../internal/version/version.go) (`Version` is imported by all `cmd/*` binaries).
+
+## Phase 3 – gRPC network split (NameNode / DataNode / client)
+
+- Added [`proto/godfs/v1`](../proto/godfs/v1) Protocol Buffers: `NameNode` (metadata, `RegisterDataNode`, `AllocateBlock`, etc.) and `DataNode` (streaming `ReadBlock` / `WriteBlock`, `DeleteBlock`). Generated Go lives under [`internal/gen/godfs/v1`](../internal/gen/godfs/v1). Regenerate with `make proto` (requires `protoc` and `protoc-gen-go`, `protoc-gen-go-grpc` on `PATH`).
+- Added [`internal/grpcutil`](../internal/grpcutil): maps domain errors to gRPC status codes and back for stable sentinel matching.
+- [`internal/namenode/grpcserver`](../internal/namenode/grpcserver): gRPC implementation delegating to [`NameNodeService`](../internal/namenode/service/service.go).
+- [`internal/datanode/grpcserver`](../internal/datanode/grpcserver): gRPC block service over [`BlockStore`](../internal/block/store.go); bufconn unit test for write/read round-trip.
+- [`NameNodeService`](../internal/namenode/service/service.go): `RegisterDataNode`, `RegisteredReplica`, `LookupDataNodeAddr`; `AllocateBlock` now requires a registered DataNode and sets `DataNodeIDs`; returns replica info for clients. Sentinel [`ErrNoDataNodeRegistered`](../internal/namenode/service/service.go).
+- [`cmd/namenode`](../cmd/namenode): gRPC server, `-listen` / `GODFS_NAMENODE_LISTEN`, JSON structured logs, graceful shutdown.
+- [`cmd/datanode`](../cmd/datanode): disk `BlockStore`, registers with NameNode on startup (`-namenode` / `GODFS_NAMENODE`), `-listen`, `-advertise-addr` / `GODFS_DATANODE_ADVERTISE`, `-datanode-id` / `GODFS_DATANODE_ID`, `-block-data-dir` / `GODFS_BLOCK_DATA_DIR`.
+- [`pkg/hdfsclient`](../pkg/hdfsclient): `NewFileSystemClient(namenodeAddr)` using gRPC; caches DataNode connections by advertised address.
+- [`cmd/hdfs-cli`](../cmd/hdfs-cli): cluster `fs` subcommands (`mkdir`, `create`, `put`, `cat`, `rm`, `ls`, `stat`) with `-namenode` / `GODFS_NAMENODE`; local `block put|get` unchanged.
+- Integration-style tests in [`pkg/hdfsclient/fsclient_test.go`](../pkg/hdfsclient/fsclient_test.go) spin up in-process gRPC NameNode and DataNode.
+- Version **0.3.0**.
 
 ## Phase 2 – In-memory NameNode metadata
 

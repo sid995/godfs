@@ -102,8 +102,18 @@ func (d *DiskStore) Get(ctx context.Context, blockID string) ([]byte, error) {
 	return data, nil
 }
 
-// Put stores data under blockID atomically, enforcing write-once semantics.
-// Returns ErrBlockExists if blockID already exists with different content; logs and wraps all I/O errors.
+// Put stores data under blockID atomically and enforces write-once semantics.
+//
+// Implementation strategy:
+//  1. Validate context and block id (filename-component safety).
+//  2. If the final file already exists, treat this as an idempotent Put only
+//     when the content matches; otherwise return ErrBlockExists.
+//  3. Write the data to a temporary file in the same shard directory.
+//  4. Sync + rename the temp file into place (atomic on POSIX filesystems).
+//
+// This is sufficient for Phase 3 (single DataNode, no replication), but the
+// atomic rename is also what makes the operation safe for concurrent clients
+// that may race to write the same content-addressed block id.
 func (d *DiskStore) Put(ctx context.Context, blockID string, data []byte) error {
 	// Context and blockID validation
 	if err := ctx.Err(); err != nil {

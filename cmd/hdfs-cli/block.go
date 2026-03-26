@@ -10,7 +10,12 @@ import (
 	"github.com/sid995/godfs/internal/block"
 )
 
-// runBlock parses CLI arguments and dispatches to the appropriate block storage operation.
+// runBlock parses CLI arguments and dispatches to the appropriate local block
+// storage operation.
+//
+// These commands are purely local "Phase 1" debugging utilities:
+// they bypass the NameNode/DataNode cluster and interact directly with a
+// BlockStore implementation on disk.
 // Supported subcommands:
 //   - put <src-path>   : Stores a block by content-address, prints block ID to stdout
 //   - get <block-id> <dst-path> : Retrieves a block by ID, writes to destination file

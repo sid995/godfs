@@ -11,6 +11,12 @@ import (
 func TestMemoryStore(t *testing.T) {
 	t.Parallel()
 
+	// This suite validates the in-memory metadata store's correctness against
+	// the MetadataStore contract:
+	// - namespace semantics (mkdir/list/stat)
+	// - write-once lifecycle (CreateFile/AddBlock/CompleteFile)
+	// - block metadata behavior (unique block ids, size/checksum updates)
+	// - deletion semantics (files and empty directories)
 	tests := []struct {
 		name string
 		test func(t *testing.T, store metadata.MetadataStore)

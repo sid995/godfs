@@ -21,9 +21,9 @@ const (
 
 // inode represents a node in the filesystem namespace.
 type inode struct {
-	name     string
-	kind     nodeKind
-	parent   string // full path of parent directory
+	name   string
+	kind   nodeKind
+	parent string // full path of parent directory
 
 	// dir-only fields
 	children map[string]struct{}
@@ -38,8 +38,12 @@ type inode struct {
 }
 
 // MemoryStore is an in-memory implementation of MetadataStore.
-// It uses a flat map of absolute paths to inodes for O(1) lookups
-// and maintains child sets for efficient directory listing.
+//
+// Design notes:
+//   - Paths are stored in a flat map keyed by absolute path for O(1) lookups.
+//   - Directory children are tracked as a set to make `ListDir` efficient.
+//   - The store uses an RWMutex because RPCs/clients may access the metadata
+//     concurrently (even though later phases add persistence/HA).
 type MemoryStore struct {
 	mu     sync.RWMutex
 	nodes  map[string]*inode // absolute path -> inode
@@ -49,11 +53,11 @@ type MemoryStore struct {
 // NewMemoryStore returns a new MemoryStore with a root directory initialized.
 func NewMemoryStore() *MemoryStore {
 	root := &inode{
-		name:     "/",
-		kind:     kindDir,
-		parent:   "",
-		children: make(map[string]struct{}),
-		createdAt: time.Now(),
+		name:       "/",
+		kind:       kindDir,
+		parent:     "",
+		children:   make(map[string]struct{}),
+		createdAt:  time.Now(),
 		modifiedAt: time.Now(),
 	}
 
@@ -64,7 +68,10 @@ func NewMemoryStore() *MemoryStore {
 }
 
 // validatePath ensures the path is absolute, normalized, and valid.
-// It rejects relative paths, trailing slashes (except root), and ".." components.
+//
+// The store is intentionally strict because paths are later exposed to the
+// network (and used by the block/data plane). Rejecting suspicious patterns
+// early avoids namespace inconsistencies and simplifies RPC error handling.
 func validatePath(p string) error {
 	if p == "" {
 		return ErrInvalidPath
@@ -129,11 +136,11 @@ func (m *MemoryStore) Mkdir(ctx context.Context, p string) error {
 	}
 
 	dir := &inode{
-		name:      name,
-		kind:      kindDir,
-		parent:    parentPath,
-		children:  make(map[string]struct{}),
-		createdAt: time.Now(),
+		name:       name,
+		kind:       kindDir,
+		parent:     parentPath,
+		children:   make(map[string]struct{}),
+		createdAt:  time.Now(),
 		modifiedAt: time.Now(),
 	}
 
@@ -198,10 +205,10 @@ func (m *MemoryStore) Stat(ctx context.Context, p string) (*FileInfo, error) {
 	}
 
 	info := &FileInfo{
-		Path:      p,
-		IsDir:     node.kind == kindDir,
-		Size:      node.size,
-		CreatedAt: node.createdAt,
+		Path:       p,
+		IsDir:      node.kind == kindDir,
+		Size:       node.size,
+		CreatedAt:  node.createdAt,
 		ModifiedAt: node.modifiedAt,
 	}
 
@@ -328,6 +335,11 @@ func (m *MemoryStore) Delete(ctx context.Context, p string) error {
 }
 
 // AddBlock appends a block to an open file.
+//
+// Constraints enforced here:
+// - The target path must be an existing file.
+// - The file must be `UnderConstruction` (write-allowed).
+// - Block IDs must be unique per file.
 func (m *MemoryStore) AddBlock(ctx context.Context, filePath string, blk BlockMeta) error {
 	if err := ctx.Err(); err != nil {
 		return err

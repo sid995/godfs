@@ -1,0 +1,129 @@
+syntax = "proto3";
+
+package godfs.v1;
+
+option go_package = "github.com/sid995/godfs/internal/gen/godfs/v1;godfsv1";
+
+// NameNode exposes filesystem metadata and block allocation (control plane).
+service NameNode {
+  rpc RegisterDataNode(RegisterDataNodeRequest) returns (RegisterDataNodeResponse);
+
+  rpc Mkdir(MkdirRequest) returns (MkdirResponse);
+  rpc CreateFile(CreateFileRequest) returns (CreateFileResponse);
+  rpc CompleteFile(CompleteFileRequest) returns (CompleteFileResponse);
+  rpc DeletePath(DeletePathRequest) returns (DeletePathResponse);
+  rpc ListDir(ListDirRequest) returns (ListDirResponse);
+  rpc GetFileInfo(GetFileInfoRequest) returns (GetFileInfoResponse);
+
+  rpc AllocateBlock(AllocateBlockRequest) returns (AllocateBlockResponse);
+  rpc UpdateBlock(UpdateBlockRequest) returns (UpdateBlockResponse);
+  rpc GetBlockLocations(GetBlockLocationsRequest) returns (GetBlockLocationsResponse);
+}
+
+message RegisterDataNodeRequest {
+  string datanode_id = 1;
+  string rpc_address = 2;
+}
+
+message RegisterDataNodeResponse {}
+
+message MkdirRequest {
+  string path = 1;
+}
+
+message MkdirResponse {}
+
+message CreateFileRequest {
+  string path = 1;
+  int32 replication = 2;
+}
+
+message CreateFileResponse {}
+
+message CompleteFileRequest {
+  string path = 1;
+}
+
+message CompleteFileResponse {}
+
+message DeletePathRequest {
+  string path = 1;
+}
+
+message DeletePathResponse {}
+
+message ListDirRequest {
+  string path = 1;
+}
+
+message DirEntry {
+  string name = 1;
+  bool is_dir = 2;
+}
+
+message ListDirResponse {
+  repeated DirEntry entries = 1;
+}
+
+enum FileState {
+  FILE_STATE_UNSPECIFIED = 0;
+  FILE_STATE_UNDER_CONSTRUCTION = 1;
+  FILE_STATE_COMPLETE = 2;
+}
+
+message FileInfo {
+  string path = 1;
+  bool is_dir = 2;
+  int64 size = 3;
+  int32 replication = 4;
+  FileState state = 5;
+  repeated string block_ids = 6;
+  int64 created_at_unix_nano = 7;
+  int64 modified_at_unix_nano = 8;
+}
+
+message GetFileInfoRequest {
+  string path = 1;
+}
+
+message GetFileInfoResponse {
+  FileInfo info = 1;
+}
+
+message ReplicaLocation {
+  string datanode_id = 1;
+  string rpc_address = 2;
+}
+
+message BlockLocation {
+  string block_id = 1;
+  int64 size = 2;
+  string checksum = 3;
+  repeated ReplicaLocation replicas = 4;
+}
+
+message AllocateBlockRequest {
+  string file_path = 1;
+}
+
+message AllocateBlockResponse {
+  string block_id = 1;
+  repeated ReplicaLocation replicas = 2;
+}
+
+message UpdateBlockRequest {
+  string file_path = 1;
+  string block_id = 2;
+  int64 size = 3;
+  string checksum = 4;
+}
+
+message UpdateBlockResponse {}
+
+message GetBlockLocationsRequest {
+  string path = 1;
+}
+
+message GetBlockLocationsResponse {
+  repeated BlockLocation blocks = 1;
+}

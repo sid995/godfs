@@ -1,9 +1,13 @@
-// Package namenode contains the NameNode implementation.
+// Package namenode contains the NameNode (control-plane) implementation.
 //
-// It is organized into subpackages:
-//   - metadata: namespace management and block mappings (MetadataStore, MemoryStore)
-//   - service: high-level NameNode business logic (NameNodeService)
+// The NameNode is responsible for:
+// - managing the filesystem namespace (directories, files, lifecycle state),
+// - tracking which blocks belong to which files, and
+// - tracking where those blocks are stored (DataNode replica locations).
 //
-// Phase 2 implemented the in-memory metadata layer following the HDFS
-// write-once-read-many model.
+// Architecture in this repo:
+//   - `metadata`: the in-process metadata model implementing MetadataStore.
+//   - `service`: NameNodeService, which adds business logic (e.g. block id
+//     allocation and DataNode registration glue).
+//   - `grpcserver`: transport layer that exposes NameNodeService via gRPC.
 package namenode
