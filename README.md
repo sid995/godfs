@@ -19,7 +19,9 @@ Full requirements, phases, and workflows: [docs/spec.md](docs/spec.md).
 
 | Path | Role |
 |------|------|
-| `cmd/namenode`, `cmd/datanode`, `cmd/hdfs-cli` | Entrypoints (stubs in Phase 0) |
+| `cmd/namenode`, `cmd/datanode` | Entrypoints (stubs in Phase 0) |
+| `cmd/hdfs-cli` | CLI: `version`, local `block put` / `block get` (Phase 1) |
+| `internal/block` | `BlockStore` interface; disk- and memory-backed implementations (Phase 1) |
 | `internal/namenode`, `internal/datanode` | Implementation details (not importable by external modules) |
 | `pkg/hdfsclient` | Public client API (stubs in Phase 0) |
 | `api/` | Reserved for API specs (protobuf/OpenAPI, etc.) |
@@ -42,6 +44,22 @@ Run binaries:
 ./bin/datanode
 ./bin/hdfs-cli
 ```
+
+## Block store (Phase 1)
+
+Local block blobs are stored under a configurable root directory. Default: `./godfs-data/blocks`. Override with `-block-data-dir` or the environment variable `GODFS_BLOCK_DATA_DIR`. **Global flags must appear before the subcommand.**
+
+```bash
+make build
+
+# Store a file; prints the content-addressed block id (lowercase hex SHA-256)
+./bin/hdfs-cli -block-data-dir=/tmp/godfs-blocks block put ./README.md
+
+# Fetch by block id into a destination file
+./bin/hdfs-cli -block-data-dir=/tmp/godfs-blocks block get <block-id> ./out/README.md
+```
+
+Phase notes: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Continuous integration
 
