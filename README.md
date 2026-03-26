@@ -59,7 +59,34 @@ make build
 ./bin/hdfs-cli -block-data-dir=/tmp/godfs-blocks block get <block-id> ./out/README.md
 ```
 
-Phase notes: [docs/CHANGELOG.md](docs/CHANGELOG.md).
+## Metadata & Client Library (Phase 2)
+
+Phase 2 adds in-memory metadata management and a client library:
+
+- `internal/namenode/metadata.MetadataStore` + `MemoryStore` for namespace and block mappings
+- `internal/namenode/service.NameNodeService` for business logic and block ID allocation
+- `pkg/hdfsclient.FileSystemClient` coordinating metadata and block storage
+
+Key concepts:
+- Write-once-read-many: files are created, written to via blocks, then completed
+- Hierarchical namespace with directories
+- Files start in `UnderConstruction` state and become immutable after `CompleteFile`
+
+Example usage (in Go):
+
+```go
+meta := metadata.NewMemoryStore()
+nn := service.NewNameNodeService(meta)
+bs := block.NewMemoryStore()
+client := hdfsclient.NewFileSystemClient(nn, bs)
+
+client.CreateFile(ctx, "/docs/readme.txt", 3)
+client.WriteBlock(ctx, "/docs/readme.txt", []byte("content..."))
+client.CompleteFile(ctx, "/docs/readme.txt")
+data, _ := client.ReadFile(ctx, "/docs/readme.txt")
+```
+
+See [docs/CHANGELOG.md](docs/CHANGELOG.md) and [docs/spec.md](docs/spec.md) for details.
 
 ## Continuous integration
 
